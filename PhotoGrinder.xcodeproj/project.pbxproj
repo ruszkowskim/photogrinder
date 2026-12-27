@@ -1,0 +1,378 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA0000010000000000000001 /* YearMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000001 /* YearMonth.swift */; };
+		AA0000010000000000000002 /* MonthBucket.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000002 /* MonthBucket.swift */; };
+		AA0000010000000000000003 /* MonthBucketIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000003 /* MonthBucketIndexer.swift */; };
+		AA0000010000000000000004 /* SwipeDecision.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000004 /* SwipeDecision.swift */; };
+		AA0000010000000000000005 /* SwipeSessionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000005 /* SwipeSessionEngine.swift */; };
+		AA0000010000000000000006 /* ReviewProgressStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000006 /* ReviewProgressStore.swift */; };
+		AA0000010000000000000007 /* PreheatWindowCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000007 /* PreheatWindowCalculator.swift */; };
+		AA0000010000000000000008 /* ByteSizeFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000008 /* ByteSizeFormatter.swift */; };
+		AA0000010000000000000009 /* PhotoGrinderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000009 /* PhotoGrinderApp.swift */; };
+		AA000001000000000000000A /* PhotoAssetMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000001000000000000000A /* PhotoAssetMetadata.swift */; };
+		AA000001000000000000000B /* PhotoLibraryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000001000000000000000B /* PhotoLibraryService.swift */; };
+		AA000001000000000000000C /* PhotoImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000001000000000000000C /* PhotoImageLoader.swift */; };
+		AA000001000000000000000D /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000001000000000000000D /* RootView.swift */; };
+		AA000001000000000000000E /* PhotoPermissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000001000000000000000E /* PhotoPermissionView.swift */; };
+		AA000001000000000000000F /* MonthBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000001000000000000000F /* MonthBrowserView.swift */; };
+		AA0000010000000000000010 /* MonthCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000010 /* MonthCardView.swift */; };
+		AA0000010000000000000011 /* SwipeDeckView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000011 /* SwipeDeckView.swift */; };
+		AA0000010000000000000012 /* SwipeablePhotoCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000012 /* SwipeablePhotoCard.swift */; };
+		AA0000010000000000000013 /* PhotoDetailOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000013 /* PhotoDetailOverlay.swift */; };
+		AA0000010000000000000014 /* TrashReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000014 /* TrashReviewView.swift */; };
+		AA0000010000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000015 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		BB0000010000000000000000 /* PhotoGrinder.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PhotoGrinder.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0000010000000000000001 /* YearMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YearMonth.swift; sourceTree = "<group>"; };
+		BB0000010000000000000002 /* MonthBucket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthBucket.swift; sourceTree = "<group>"; };
+		BB0000010000000000000003 /* MonthBucketIndexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthBucketIndexer.swift; sourceTree = "<group>"; };
+		BB0000010000000000000004 /* SwipeDecision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeDecision.swift; sourceTree = "<group>"; };
+		BB0000010000000000000005 /* SwipeSessionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeSessionEngine.swift; sourceTree = "<group>"; };
+		BB0000010000000000000006 /* ReviewProgressStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewProgressStore.swift; sourceTree = "<group>"; };
+		BB0000010000000000000007 /* PreheatWindowCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreheatWindowCalculator.swift; sourceTree = "<group>"; };
+		BB0000010000000000000008 /* ByteSizeFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ByteSizeFormatter.swift; sourceTree = "<group>"; };
+		BB0000010000000000000009 /* PhotoGrinderApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoGrinderApp.swift; sourceTree = "<group>"; };
+		BB000001000000000000000A /* PhotoAssetMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoAssetMetadata.swift; sourceTree = "<group>"; };
+		BB000001000000000000000B /* PhotoLibraryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibraryService.swift; sourceTree = "<group>"; };
+		BB000001000000000000000C /* PhotoImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoImageLoader.swift; sourceTree = "<group>"; };
+		BB000001000000000000000D /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		BB000001000000000000000E /* PhotoPermissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPermissionView.swift; sourceTree = "<group>"; };
+		BB000001000000000000000F /* MonthBrowserView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthBrowserView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000010 /* MonthCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthCardView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000011 /* SwipeDeckView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeDeckView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000012 /* SwipeablePhotoCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeablePhotoCard.swift; sourceTree = "<group>"; };
+		BB0000010000000000000013 /* PhotoDetailOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoDetailOverlay.swift; sourceTree = "<group>"; };
+		BB0000010000000000000014 /* TrashReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrashReviewView.swift; sourceTree = "<group>"; };
+		BB0000010000000000000015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB0000010000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		CC0000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		DD0000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				DD0000010000000000000002 /* PhotoGrinder */,
+				DD0000010000000000000008 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		DD0000010000000000000002 /* PhotoGrinder */ = {
+			isa = PBXGroup;
+			children = (
+				DD0000010000000000000003 /* Core */,
+				DD0000010000000000000004 /* App */,
+				BB0000010000000000000015 /* Assets.xcassets */,
+				BB0000010000000000000016 /* Info.plist */,
+			);
+			path = PhotoGrinder;
+			sourceTree = "<group>";
+		};
+		DD0000010000000000000003 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000001 /* YearMonth.swift */,
+				BB0000010000000000000002 /* MonthBucket.swift */,
+				BB0000010000000000000003 /* MonthBucketIndexer.swift */,
+				BB0000010000000000000004 /* SwipeDecision.swift */,
+				BB0000010000000000000005 /* SwipeSessionEngine.swift */,
+				BB0000010000000000000006 /* ReviewProgressStore.swift */,
+				BB0000010000000000000007 /* PreheatWindowCalculator.swift */,
+				BB0000010000000000000008 /* ByteSizeFormatter.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		DD0000010000000000000004 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000009 /* PhotoGrinderApp.swift */,
+				DD0000010000000000000005 /* Models */,
+				DD0000010000000000000006 /* Services */,
+				DD0000010000000000000007 /* Views */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		DD0000010000000000000005 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				BB000001000000000000000A /* PhotoAssetMetadata.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		DD0000010000000000000006 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				BB000001000000000000000B /* PhotoLibraryService.swift */,
+				BB000001000000000000000C /* PhotoImageLoader.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		DD0000010000000000000007 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				BB000001000000000000000D /* RootView.swift */,
+				BB000001000000000000000E /* PhotoPermissionView.swift */,
+				BB000001000000000000000F /* MonthBrowserView.swift */,
+				BB0000010000000000000010 /* MonthCardView.swift */,
+				BB0000010000000000000011 /* SwipeDeckView.swift */,
+				BB0000010000000000000012 /* SwipeablePhotoCard.swift */,
+				BB0000010000000000000013 /* PhotoDetailOverlay.swift */,
+				BB0000010000000000000014 /* TrashReviewView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		DD0000010000000000000008 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000000 /* PhotoGrinder.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EE0000010000000000000001 /* PhotoGrinder */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF0000010000000000000002 /* Build configuration list for PBXNativeTarget "PhotoGrinder" */;
+			buildPhases = (
+				EE0000010000000000000002 /* Sources */,
+				CC0000010000000000000001 /* Frameworks */,
+				EE0000010000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PhotoGrinder;
+			productName = PhotoGrinder;
+			productReference = BB0000010000000000000000 /* PhotoGrinder.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EE0000010000000000000004 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1540;
+				LastUpgradeCheck = 1540;
+				TargetAttributes = {
+					EE0000010000000000000001 = {
+						CreatedOnToolsVersion = 15.4;
+					};
+				};
+			};
+			buildConfigurationList = FF0000010000000000000001 /* Build configuration list for PBXProject "PhotoGrinder" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = DD0000010000000000000001;
+			productRefGroup = DD0000010000000000000008 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EE0000010000000000000001 /* PhotoGrinder */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EE0000010000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000015 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		EE0000010000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000001 /* YearMonth.swift in Sources */,
+				AA0000010000000000000002 /* MonthBucket.swift in Sources */,
+				AA0000010000000000000003 /* MonthBucketIndexer.swift in Sources */,
+				AA0000010000000000000004 /* SwipeDecision.swift in Sources */,
+				AA0000010000000000000005 /* SwipeSessionEngine.swift in Sources */,
+				AA0000010000000000000006 /* ReviewProgressStore.swift in Sources */,
+				AA0000010000000000000007 /* PreheatWindowCalculator.swift in Sources */,
+				AA0000010000000000000008 /* ByteSizeFormatter.swift in Sources */,
+				AA0000010000000000000009 /* PhotoGrinderApp.swift in Sources */,
+				AA000001000000000000000A /* PhotoAssetMetadata.swift in Sources */,
+				AA000001000000000000000B /* PhotoLibraryService.swift in Sources */,
+				AA000001000000000000000C /* PhotoImageLoader.swift in Sources */,
+				AA000001000000000000000D /* RootView.swift in Sources */,
+				AA000001000000000000000E /* PhotoPermissionView.swift in Sources */,
+				AA000001000000000000000F /* MonthBrowserView.swift in Sources */,
+				AA0000010000000000000010 /* MonthCardView.swift in Sources */,
+				AA0000010000000000000011 /* SwipeDeckView.swift in Sources */,
+				AA0000010000000000000012 /* SwipeablePhotoCard.swift in Sources */,
+				AA0000010000000000000013 /* PhotoDetailOverlay.swift in Sources */,
+				AA0000010000000000000014 /* TrashReviewView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		FF0000010000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		FF0000010000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		FF0000010000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PhotoGrinder/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.photogrinder.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FF0000010000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PhotoGrinder/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.photogrinder.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		FF0000010000000000000001 /* Build configuration list for PBXProject "PhotoGrinder" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF0000010000000000000003 /* Debug */,
+				FF0000010000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF0000010000000000000002 /* Build configuration list for PBXNativeTarget "PhotoGrinder" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF0000010000000000000005 /* Debug */,
+				FF0000010000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EE0000010000000000000004 /* Project object */;
+}
