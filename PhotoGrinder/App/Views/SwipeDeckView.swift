@@ -14,6 +14,7 @@ struct SwipeDeckView: View {
     @State private var assetsByID: [String: PHAsset] = [:]
     @State private var sortOrder: MonthSortOrder = .newestFirst
     @State private var showTrashReview = false
+    @State private var showSimilarScanner = false
     @State private var showResetConfirmation = false
     @State private var programmaticDecision: SwipeDecision?
     @State private var deckCardSize = CGSize(width: 900, height: 1200)
@@ -31,6 +32,10 @@ struct SwipeDeckView: View {
     var body: some View {
         VStack(spacing: 14) {
             headerProgressBar
+
+            if engine.stats.totalCount >= 2 && engine.currentAssetID != nil {
+                similarPhotosQuickBar
+            }
 
             if engine.currentAssetID == nil {
                 monthCompletedView
@@ -59,6 +64,14 @@ struct SwipeDeckView: View {
                 }
 
                 Menu {
+                    Button {
+                        showSimilarScanner = true
+                    } label: {
+                        Label("Find Similar Photos", systemImage: "sparkles.rectangle.stack")
+                    }
+
+                    Divider()
+
                     Picker("Sort Order", selection: $sortOrder) {
                         Text("Newest First").tag(MonthSortOrder.newestFirst)
                         Text("Oldest First").tag(MonthSortOrder.oldestFirst)
@@ -110,6 +123,18 @@ struct SwipeDeckView: View {
                 }
             )
         }
+        .sheet(isPresented: $showSimilarScanner) {
+            NavigationStack {
+                SimilarPhotosView(
+                    title: "\(bucket.yearMonth.displayTitle()) Similar",
+                    items: photoService.assets(for: bucket).map { ($0, bucket.yearMonth) },
+                    photoService: photoService,
+                    onDecisionsApplied: {
+                        loadSession()
+                    }
+                )
+            }
+        }
         .confirmationDialog(
             "Reset \(bucket.yearMonth.displayTitle())?",
             isPresented: $showResetConfirmation,
@@ -146,6 +171,40 @@ struct SwipeDeckView: View {
                 .tint(.indigo)
         }
         .padding(.top, 4)
+    }
+
+    private var similarPhotosQuickBar: some View {
+        Button {
+            showSimilarScanner = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles.rectangle.stack.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.indigo)
+
+                Text("Find Similar Photos")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                Text("Group duplicates")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color.indigo.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.indigo.opacity(0.32), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var deckArea: some View {

@@ -164,6 +164,76 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
         return ids.compactMap { assetsByIDCache[$0] }
     }
 
+    func recentAssets(limit: Int = 250) -> [(asset: PHAsset, yearMonth: YearMonth)] {
+        guard limit > 0 else { return [] }
+        var items: [(asset: PHAsset, yearMonth: YearMonth)] = []
+        let calendar = Calendar.current
+
+        if let datedFetchResult {
+            let count = min(limit, datedFetchResult.count)
+            items.reserveCapacity(count)
+            for idx in 0..<count {
+                let asset = datedFetchResult.object(at: idx)
+                assetsByIDCache[asset.localIdentifier] = asset
+                let yearMonth: YearMonth
+                if let date = asset.creationDate {
+                    let comps = calendar.dateComponents([.year, .month], from: date)
+                    yearMonth = YearMonth(year: comps.year ?? 0, month: comps.month ?? 0)
+                } else {
+                    yearMonth = .undated
+                }
+                items.append((asset, yearMonth))
+            }
+        }
+
+        if items.count < limit, let undatedFetchResult {
+            let remaining = min(limit - items.count, undatedFetchResult.count)
+            for idx in 0..<remaining {
+                let asset = undatedFetchResult.object(at: idx)
+                assetsByIDCache[asset.localIdentifier] = asset
+                items.append((asset, .undated))
+            }
+        }
+
+        return items
+    }
+
+    func assets(for bucket: MonthBucket) -> [PHAsset] {
+        var result: [PHAsset] = []
+        if bucket.yearMonth.isUndated, let undatedFetchResult {
+            result.reserveCapacity(undatedFetchResult.count)
+            for idx in 0..<undatedFetchResult.count {
+                let asset = undatedFetchResult.object(at: idx)
+                assetsByIDCache[asset.localIdentifier] = asset
+                result.append(asset)
+            }
+        } else if let range = bucket.range, let datedFetchResult {
+            let clampedUpper = min(range.upperBound, datedFetchResult.count)
+            let clampedLower = min(range.lowerBound, clampedUpper)
+            if clampedLower < clampedUpper {
+                let indexSet = IndexSet(integersIn: clampedLower..<clampedUpper)
+                result = datedFetchResult.objects(at: indexSet)
+                for asset in result {
+                    assetsByIDCache[asset.localIdentifier] = asset
+                }
+            }
+        }
+        return result
+    }
+
+    func applyBatchDecisions(_ decisionsByMonth: [YearMonth: [String: SwipeDecision]]) {
+        guard !decisionsByMonth.isEmpty else { return }
+        for (yearMonth, newDecisions) in decisionsByMonth {
+            var merged = progressStore.decisions(for: yearMonth)
+            for (assetID, decision) in newDecisions {
+                merged[assetID] = decision
+            }
+            progressStore.update(yearMonth: yearMonth, decisions: merged)
+            updateBucketProgress(for: yearMonth)
+        }
+        syncTotalsFromStore()
+    }
+
     func loadSession(
         for bucket: MonthBucket,
         sortOrder: MonthSortOrder = .newestFirst

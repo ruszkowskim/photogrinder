@@ -24,6 +24,7 @@ struct MonthBrowserView: View {
     @State private var filterMode: MonthFilterMode = .all
     @State private var selectedBucket: MonthBucket?
     @State private var showTrashReview = false
+    @State private var showSimilarScanner = false
 
     private let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -67,6 +68,10 @@ struct MonthBrowserView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
                             statsHeader
+
+                            if photoService.totalPhotoCount > 1 {
+                                similarPhotosBanner
+                            }
 
                             if photoService.authorizationStatus == .limited {
                                 limitedAccessBanner
@@ -152,7 +157,60 @@ struct MonthBrowserView: View {
                     onDeleted: { _ in }
                 )
             }
+            .sheet(isPresented: $showSimilarScanner) {
+                NavigationStack {
+                    SimilarPhotosView(
+                        title: "Similar Photos",
+                        items: photoService.recentAssets(limit: 250),
+                        photoService: photoService
+                    )
+                }
+            }
         }
+    }
+
+    private var similarPhotosBanner: some View {
+        Button {
+            showSimilarScanner = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "sparkles.rectangle.stack.fill")
+                    .font(.title2)
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(Color.indigo.opacity(0.85), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Find Similar Photos")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(.primary)
+                    Text("On-device AI finds bursts & duplicates so you keep the sharpest shot")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .background(
+                LinearGradient(
+                    colors: [Color.indigo.opacity(0.22), Color.purple.opacity(0.14)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.indigo.opacity(0.35), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private var statsHeader: some View {

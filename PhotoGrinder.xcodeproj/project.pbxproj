@@ -28,6 +28,9 @@
 		AA0000010000000000000013 /* PhotoDetailOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000013 /* PhotoDetailOverlay.swift */; };
 		AA0000010000000000000014 /* TrashReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000014 /* TrashReviewView.swift */; };
 		AA0000010000000000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000015 /* Assets.xcassets */; };
+		AA0000010000000000000016 /* SimilarPhotoClusterer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000017 /* SimilarPhotoClusterer.swift */; };
+		AA0000010000000000000017 /* SimilarPhotoScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000018 /* SimilarPhotoScanner.swift */; };
+		AA0000010000000000000018 /* SimilarPhotosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000019 /* SimilarPhotosView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -54,6 +57,9 @@
 		BB0000010000000000000014 /* TrashReviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrashReviewView.swift; sourceTree = "<group>"; };
 		BB0000010000000000000015 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB0000010000000000000016 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB0000010000000000000017 /* SimilarPhotoClusterer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimilarPhotoClusterer.swift; sourceTree = "<group>"; };
+		BB0000010000000000000018 /* SimilarPhotoScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimilarPhotoScanner.swift; sourceTree = "<group>"; };
+		BB0000010000000000000019 /* SimilarPhotosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimilarPhotosView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -97,6 +103,7 @@
 				BB0000010000000000000006 /* ReviewProgressStore.swift */,
 				BB0000010000000000000007 /* PreheatWindowCalculator.swift */,
 				BB0000010000000000000008 /* ByteSizeFormatter.swift */,
+				BB0000010000000000000017 /* SimilarPhotoClusterer.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -125,6 +132,7 @@
 			children = (
 				BB000001000000000000000B /* PhotoLibraryService.swift */,
 				BB000001000000000000000C /* PhotoImageLoader.swift */,
+				BB0000010000000000000018 /* SimilarPhotoScanner.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -140,6 +148,7 @@
 				BB0000010000000000000012 /* SwipeablePhotoCard.swift */,
 				BB0000010000000000000013 /* PhotoDetailOverlay.swift */,
 				BB0000010000000000000014 /* TrashReviewView.swift */,
+				BB0000010000000000000019 /* SimilarPhotosView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -241,6 +250,9 @@
 				AA0000010000000000000012 /* SwipeablePhotoCard.swift in Sources */,
 				AA0000010000000000000013 /* PhotoDetailOverlay.swift in Sources */,
 				AA0000010000000000000014 /* TrashReviewView.swift in Sources */,
+				AA0000010000000000000016 /* SimilarPhotoClusterer.swift in Sources */,
+				AA0000010000000000000017 /* SimilarPhotoScanner.swift in Sources */,
+				AA0000010000000000000018 /* SimilarPhotosView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
