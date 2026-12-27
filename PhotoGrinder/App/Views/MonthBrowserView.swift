@@ -22,7 +22,7 @@ struct MonthBrowserView: View {
     @Bindable var photoService: PhotoLibraryService
 
     @State private var filterMode: MonthFilterMode = .all
-    @State private var selectedBucket: MonthBucket?
+    @State private var selectedDestination: DeckDestination?
     @State private var showTrashReview = false
     @State private var showSimilarScanner = false
 
@@ -73,6 +73,10 @@ struct MonthBrowserView: View {
                                 similarPhotosBanner
                             }
 
+                            if !photoService.smartBuckets.isEmpty {
+                                quickCleanSection
+                            }
+
                             if photoService.authorizationStatus == .limited {
                                 limitedAccessBanner
                             }
@@ -107,7 +111,7 @@ struct MonthBrowserView: View {
                                             LazyVGrid(columns: columns, spacing: 12) {
                                                 ForEach(section.buckets) { bucket in
                                                     Button {
-                                                        selectedBucket = bucket
+                                                        selectedDestination = .month(bucket)
                                                     } label: {
                                                         MonthCardView(
                                                             bucket: bucket,
@@ -137,9 +141,9 @@ struct MonthBrowserView: View {
                 }
             }
             .navigationTitle("PhotoGrinder")
-            .navigationDestination(item: $selectedBucket) { bucket in
+            .navigationDestination(item: $selectedDestination) { destination in
                 SwipeDeckView(
-                    bucket: bucket,
+                    destination: destination,
                     photoService: photoService
                 )
             }
@@ -164,6 +168,30 @@ struct MonthBrowserView: View {
                         items: photoService.recentAssets(limit: 250),
                         photoService: photoService
                     )
+                }
+            }
+        }
+    }
+
+    private var quickCleanSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Quick Clean")
+                .font(.headline)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(photoService.smartBuckets) { bucket in
+                        Button {
+                            selectedDestination = .smart(bucket)
+                        } label: {
+                            SmartBucketCardView(
+                                bucket: bucket,
+                                coverAsset: bucket.coverAssetID.flatMap { photoService.asset(forID: $0) },
+                                imageLoader: photoService.imageLoader
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -334,5 +362,111 @@ struct MonthBrowserView: View {
             .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
         }
         .padding(.bottom, 16)
+    }
+}
+
+private struct SmartBucketCardView: View {
+    let bucket: SmartBucket
+    let coverAsset: PHAsset?
+    let imageLoader: PhotoImageLoader
+
+    @State private var thumbnail: UIImage?
+    @State private var requestID: PHImageRequestID = PHInvalidImageRequestID
+
+    private var accentColor: Color {
+        switch bucket.kind.accentName {
+        case "orange": return .orange
+        case "cyan": return .cyan
+        case "purple": return .purple
+        default: return .teal
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Color(.tertiarySystemBackground)
+                .frame(width: 152, height: 108)
+                .overlay {
+                    if let thumbnail {
+                        Image(uiImage: thumbnail)
+                            .resizable()
+                            .scaledToFill()
+                    }
+                }
+                .clipped()
+
+            LinearGradient(
+                colors: [.black.opacity(0.25), .black.opacity(0.86)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Image(systemName: bucket.kind.systemImage)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(6)
+                        .background(accentColor.opacity(0.9), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                    Spacer()
+
+                    if bucket.isCompleted {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    } else if bucket.trashedCount > 0 {
+                        Text("\(bucket.trashedCount)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.red.opacity(0.9), in: Capsule())
+                    }
+                }
+
+                Spacer()
+
+                Text(bucket.title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                Text(bucket.assetCount == 1 ? "1 item" : "\(bucket.assetCount) items")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.82))
+            }
+            .padding(10)
+        }
+        .frame(width: 152, height: 108)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .onAppear(perform: loadCover)
+        .onChange(of: bucket.coverAssetID) { _, _ in
+            loadCover()
+        }
+        .onDisappear {
+            imageLoader.cancelRequest(requestID)
+            requestID = PHInvalidImageRequestID
+        }
+    }
+
+    private func loadCover() {
+        imageLoader.cancelRequest(requestID)
+        guard let coverAsset else {
+            thumbnail = nil
+            return
+        }
+        requestID = imageLoader.requestThumbnail(
+            for: coverAsset,
+            targetSize: CGSize(width: 320, height: 240)
+        ) { image in
+            if let image {
+                thumbnail = image
+            }
+        }
     }
 }

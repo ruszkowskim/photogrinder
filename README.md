@@ -5,13 +5,16 @@ A fast, native iOS 17+ SwiftUI + PhotoKit app for cleaning up your iCloud Photos
 ## Features
 
 - **Browse by Month & Year**: Automatically groups your photo library into monthly buckets (`December 2022`, `November 2022`, etc.) with year quick-jump pills, progress bars, and `All / To Clean / Completed` filters.
+- **Quick-Clean Smart Buckets & Large Videos Cleaner**: Dedicated horizontal shortcuts for **Videos** (sorted largest-first with muted auto-looping previews, duration, and file-size badges), **Screenshots**, **Large Photos**, and non-empty **Albums** (such as WhatsApp).
 - **Tinder-Style Swipe Deck**:
-  - **Swipe Left** (or tap **Trash**) to stage a photo for deletion.
-  - **Swipe Right** (or tap **Keep**) to keep a photo.
+  - **Swipe Left** (or tap **Trash**) to stage a photo or video for deletion.
+  - **Swipe Right** (or tap **Keep**) to keep an item.
+  - **Pinch, Pan & Double-Tap Zoom** (`1×` to `5×`) + **Favorite ❤️** bookmarking right on the swipe card.
+  - **Horizontal Filmstrip Preview**: Browse previous & upcoming items with Keep/Trash indicators and tap to jump/revisit.
   - **Undo** button to step back immediately if you swipe too fast.
-  - Tap any photo to inspect date, resolution, and badges (`Screenshot`, `Live`, `HDR`, `Portrait`, `Favorite`), or pinch to zoom.
-- **On-Device Similar & Duplicate Photo Grouping (`SimilarPhotosView`)**: Uses Apple Vision (`VNGenerateImageFeaturePrintRequestRevision2`) + Laplacian sharpness scoring to cluster near-identical bursts and duplicates (either across your recent 250 photos from the home screen, or scoped inside any month). Automatically picks the sharpest/favorite **BEST** shot, lets you adjust sensitivity (`Duplicates`, `Similar`, `Same Scene`) instantaneously, and stages the rest for Trash in one tap.
-- **Safe Two-Step Deletion**: Staged photos are reviewed in a **Review & Delete** grid showing estimated storage freed. Tap any thumbnail to rescue it before confirming. Confirmed deletions use a single batched PhotoKit change request (`PHAssetChangeRequest.deleteAssets`) and move photos into Apple Photos → **Recently Deleted** (recoverable for 30 days).
+  - Tap any photo to inspect date, resolution, and badges (`Screenshot`, `Live`, `HDR`, `Portrait`, `Favorite`).
+- **On-Device Similar & Duplicate Photo Grouping (`SimilarPhotosView`)**: Uses Apple Vision (`VNGenerateImageFeaturePrintRequestRevision2`) + Laplacian sharpness scoring to cluster near-identical bursts and duplicates (either across your recent 250 photos from the home screen, or scoped inside any month). Automatically picks the sharpest/favorite **BEST** shot, supports full-screen zoom inspection before staging, lets you adjust sensitivity (`Duplicates`, `Similar`, `Same Scene`) instantaneously, and stages the rest for Trash in one tap.
+- **Safe Two-Step Deletion**: Staged items are reviewed in a **Review & Delete** grid showing estimated storage freed, with full-screen zoom/video preview and tap-to-rescue. Confirmed deletions use a single batched PhotoKit change request (`PHAssetChangeRequest.deleteAssets`) and move items into Apple Photos → **Recently Deleted** (recoverable for 30 days).
 - **Persistent Progress**: Your Keep/Trash decisions are saved atomically on-device so you can clean a month across multiple sessions.
 
 ## Performance Architecture

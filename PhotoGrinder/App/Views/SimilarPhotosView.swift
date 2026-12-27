@@ -2,6 +2,12 @@ import Photos
 import SwiftUI
 import UIKit
 
+private struct SimilarPreviewTarget: Identifiable {
+    let id: String
+    let groupID: String
+    let asset: PHAsset
+}
+
 struct SimilarPhotosView: View {
     let title: String
     let items: [(asset: PHAsset, yearMonth: YearMonth)]
@@ -12,6 +18,7 @@ struct SimilarPhotosView: View {
 
     @State private var scanner = SimilarPhotoScanner()
     @State private var showTrashReview = false
+    @State private var previewTarget: SimilarPreviewTarget?
     @State private var stagedBannerCount: Int?
 
     var body: some View {
@@ -86,6 +93,17 @@ struct SimilarPhotosView: View {
                     onDecisionsApplied?()
                 }
             )
+        }
+        .sheet(item: $previewTarget) { target in
+            let currentGroup = scanner.groups.first(where: { $0.id == target.groupID })
+            let isMarkedTrash = !(currentGroup?.selectedKeepIDs.contains(target.asset.localIdentifier) ?? true)
+            FullScreenPhotoPreviewSheet(
+                asset: target.asset,
+                isMarkedForTrash: isMarkedTrash,
+                photoService: photoService
+            ) {
+                scanner.toggleKeep(assetID: target.asset.localIdentifier, inGroup: target.groupID)
+            }
         }
     }
 
@@ -214,6 +232,13 @@ struct SimilarPhotosView: View {
                             UIImpactFeedbackGenerator(style: .light).impactOccurred()
                             scanner.toggleKeep(assetID: assetID, inGroup: group.id)
                         },
+                        onPreviewAsset: { asset in
+                            previewTarget = SimilarPreviewTarget(
+                                id: "\(group.id)-\(asset.localIdentifier)",
+                                groupID: group.id,
+                                asset: asset
+                            )
+                        },
                         onBestOnly: {
                             scanner.keepOnlyBest(inGroup: group.id)
                         },
@@ -292,6 +317,7 @@ private struct SimilarGroupCard: View {
     let group: SimilarPhotoGroup
     let photoService: PhotoLibraryService
     let onToggleAsset: (String) -> Void
+    let onPreviewAsset: (PHAsset) -> Void
     let onBestOnly: () -> Void
     let onKeepAll: () -> Void
     let onStageGroup: () -> Void
@@ -338,15 +364,22 @@ private struct SimilarGroupCard: View {
                     let isKept = group.selectedKeepIDs.contains(candidate.assetID)
                     let isBest = candidate.assetID == group.bestAssetID
 
+                    let tileAsset = photoService.asset(forID: candidate.assetID)
                     SimilarCandidateTile(
-                        asset: photoService.asset(forID: candidate.assetID),
+                        asset: tileAsset,
                         imageLoader: photoService.imageLoader,
                         isBest: isBest,
                         isFavorite: candidate.isFavorite,
-                        isKept: isKept
-                    ) {
-                        onToggleAsset(candidate.assetID)
-                    }
+                        isKept: isKept,
+                        onTap: {
+                            onToggleAsset(candidate.assetID)
+                        },
+                        onExpand: {
+                            if let tileAsset {
+                                onPreviewAsset(tileAsset)
+                            }
+                        }
+                    )
                 }
             }
 
@@ -376,61 +409,75 @@ private struct SimilarCandidateTile: View {
     let isFavorite: Bool
     let isKept: Bool
     let onTap: () -> Void
+    let onExpand: () -> Void
 
     @State private var thumbnail: UIImage?
     @State private var requestID: PHImageRequestID = PHInvalidImageRequestID
 
     var body: some View {
-        Button(action: onTap) {
-            ZStack {
-                Color(.tertiarySystemBackground)
-                    .aspectRatio(1, contentMode: .fit)
-                    .overlay {
-                        if let thumbnail {
-                            Image(uiImage: thumbnail)
-                                .resizable()
-                                .scaledToFill()
+        ZStack(alignment: .bottomTrailing) {
+            Button(action: onTap) {
+                ZStack {
+                    Color(.tertiarySystemBackground)
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            if let thumbnail {
+                                Image(uiImage: thumbnail)
+                                    .resizable()
+                                    .scaledToFill()
+                            }
                         }
+                        .clipped()
+
+                    if !isKept {
+                        Color.black.opacity(0.42)
                     }
-                    .clipped()
 
-                if !isKept {
-                    Color.black.opacity(0.42)
-                }
-
-                VStack {
-                    HStack(spacing: 4) {
-                        if isBest {
-                            Text("BEST")
-                                .font(.caption2.weight(.black))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.green, in: Capsule())
-                        }
-                        if isFavorite {
-                            Image(systemName: "star.fill")
-                                .font(.caption2)
-                                .foregroundStyle(.yellow)
-                                .padding(4)
-                                .background(Color.black.opacity(0.55), in: Circle())
+                    VStack {
+                        HStack(spacing: 4) {
+                            if isBest {
+                                Text("BEST")
+                                    .font(.caption2.weight(.black))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.green, in: Capsule())
+                            }
+                            if isFavorite {
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.yellow)
+                                    .padding(4)
+                                    .background(Color.black.opacity(0.55), in: Circle())
+                            }
+                            Spacer()
+                            Image(systemName: isKept ? "checkmark.circle.fill" : "trash.circle.fill")
+                                .font(.title3)
+                                .foregroundStyle(.white, isKept ? .green : .red)
                         }
                         Spacer()
-                        Image(systemName: isKept ? "checkmark.circle.fill" : "trash.circle.fill")
-                            .font(.title3)
-                            .foregroundStyle(.white, isKept ? .green : .red)
                     }
-                    Spacer()
+                    .padding(6)
                 }
-                .padding(6)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isKept ? Color.green.opacity(0.85) : Color.red.opacity(0.75), lineWidth: 2)
-            )
+            .buttonStyle(.plain)
+
+            Button(action: onExpand) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(6)
+                    .background(Color.black.opacity(0.65), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(6)
+            .accessibilityLabel("Inspect full size")
         }
-        .buttonStyle(.plain)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isKept ? Color.green.opacity(0.85) : Color.red.opacity(0.75), lineWidth: 2)
+        )
         .onAppear(perform: loadThumbnail)
         .onDisappear {
             imageLoader.cancelRequest(requestID)

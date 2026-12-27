@@ -211,4 +211,9 @@ public struct SwipeSessionEngine: Equatable, Sendable {
         }
         focusedAssetID = nil
     }
+
+    public mutating func reorder(assetIDs: [String]) {
+        allAssetIDs = assetIDs
+        focusedAssetID = nil
+    }
 }

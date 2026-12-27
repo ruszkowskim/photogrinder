@@ -9,6 +9,7 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
     var authorizationStatus: PHAuthorizationStatus
     var isIndexing = false
     var monthBuckets: [MonthBucket] = []
+    var smartBuckets: [SmartBucket] = []
     var totalPhotoCount = 0
     var totalStagedTrashCount = 0
     var totalDeletedPhotos = 0
@@ -20,6 +21,10 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
 
     private var datedFetchResult: PHFetchResult<PHAsset>?
     private var undatedFetchResult: PHFetchResult<PHAsset>?
+    private var videosFetchResult: PHFetchResult<PHAsset>?
+    private var screenshotsFetchResult: PHFetchResult<PHAsset>?
+    private var largePhotosAssets: [PHAsset] = []
+    private var albumFetchResults: [String: PHFetchResult<PHAsset>] = [:]
     private var assetsByIDCache: [String: PHAsset] = [:]
     private var isRegisteredObserver = false
 
@@ -69,7 +74,11 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
             undatedResult: PHFetchResult<PHAsset>,
             slices: [IndexedMonthSlice],
             coverAssets: [String: PHAsset],
-            undatedCover: PHAsset?
+            undatedCover: PHAsset?,
+            videosResult: PHFetchResult<PHAsset>,
+            screenshotsResult: PHFetchResult<PHAsset>,
+            largePhotos: [PHAsset],
+            albumEntries: [(id: String, title: String, result: PHFetchResult<PHAsset>)]
         ) in
             let datedOptions = PHFetchOptions()
             datedOptions.predicate = NSPredicate(format: "creationDate != nil")
@@ -92,7 +101,7 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
             )
 
             var coverAssets: [String: PHAsset] = [:]
-            coverAssets.reserveCapacity(indexResult.slices.count + 1)
+            coverAssets.reserveCapacity(indexResult.slices.count + 16)
             for slice in indexResult.slices {
                 let asset = datedResult.object(at: slice.range.lowerBound)
                 coverAssets[asset.localIdentifier] = asset
@@ -103,11 +112,96 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
                 coverAssets[undatedCover.localIdentifier] = undatedCover
             }
 
-            return (datedResult, undatedResult, indexResult.slices, coverAssets, undatedCover)
+            // Smart Buckets: Videos, Screenshots, Large Photos, and User/App Albums (e.g., WhatsApp)
+            let videoOptions = PHFetchOptions()
+            videoOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            let videosResult = PHAsset.fetchAssets(with: .video, options: videoOptions)
+            if videosResult.count > 0 {
+                let cover = videosResult.object(at: 0)
+                coverAssets[cover.localIdentifier] = cover
+            }
+
+            let screenshotOptions = PHFetchOptions()
+            screenshotOptions.predicate = NSPredicate(
+                format: "(mediaSubtype & %d) != 0",
+                PHAssetMediaSubtype.photoScreenshot.rawValue
+            )
+            screenshotOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            let screenshotsResult = PHAsset.fetchAssets(with: .image, options: screenshotOptions)
+            if screenshotsResult.count > 0 {
+                let cover = screenshotsResult.object(at: 0)
+                coverAssets[cover.localIdentifier] = cover
+            }
+
+            let scanLimit = min(datedResult.count, 500)
+            var highRes: [PHAsset] = []
+            for idx in 0..<scanLimit {
+                let asset = datedResult.object(at: idx)
+                if asset.pixelWidth * asset.pixelHeight >= 12_000_000 {
+                    highRes.append(asset)
+                }
+            }
+            highRes.sort { lhs, rhs in
+                (lhs.pixelWidth * lhs.pixelHeight) > (rhs.pixelWidth * rhs.pixelHeight)
+            }
+            let largePhotos = Array(highRes.prefix(200))
+            if let largeCover = largePhotos.first {
+                coverAssets[largeCover.localIdentifier] = largeCover
+            }
+
+            let albumCollections = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil)
+            var collectedAlbums: [(id: String, title: String, result: PHFetchResult<PHAsset>)] = []
+            let albumAssetOptions = PHFetchOptions()
+            albumAssetOptions.predicate = NSPredicate(
+                format: "mediaType == %d || mediaType == %d",
+                PHAssetMediaType.image.rawValue,
+                PHAssetMediaType.video.rawValue
+            )
+            albumAssetOptions.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+
+            albumCollections.enumerateObjects { collection, _, _ in
+                let result = PHAsset.fetchAssets(in: collection, options: albumAssetOptions)
+                guard result.count > 0 else { return }
+                let title = collection.localizedTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Album"
+                collectedAlbums.append((id: collection.localIdentifier, title: title, result: result))
+            }
+
+            collectedAlbums.sort { lhs, rhs in
+                let lhsWhatsApp = lhs.title.localizedCaseInsensitiveContains("whatsapp")
+                let rhsWhatsApp = rhs.title.localizedCaseInsensitiveContains("whatsapp")
+                if lhsWhatsApp != rhsWhatsApp {
+                    return lhsWhatsApp
+                }
+                return lhs.result.count > rhs.result.count
+            }
+            let topAlbums = Array(collectedAlbums.prefix(6))
+            for album in topAlbums {
+                let cover = album.result.object(at: 0)
+                coverAssets[cover.localIdentifier] = cover
+            }
+
+            return (
+                datedResult,
+                undatedResult,
+                indexResult.slices,
+                coverAssets,
+                undatedCover,
+                videosResult,
+                screenshotsResult,
+                largePhotos,
+                topAlbums
+            )
         }.value
 
         datedFetchResult = indexedData.datedResult
         undatedFetchResult = indexedData.undatedResult
+        videosFetchResult = indexedData.videosResult
+        screenshotsFetchResult = indexedData.screenshotsResult
+        largePhotosAssets = indexedData.largePhotos
+        albumFetchResults = Dictionary(
+            uniqueKeysWithValues: indexedData.albumEntries.map { ($0.id, $0.result) }
+        )
+
         for (id, asset) in indexedData.coverAssets {
             assetsByIDCache[id] = asset
         }
@@ -136,7 +230,58 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
             )
         }
 
+        var smart: [SmartBucket] = []
+        if indexedData.videosResult.count > 0 {
+            let kind = SmartBucketKind.videos
+            smart.append(
+                SmartBucket(
+                    kind: kind,
+                    assetCount: indexedData.videosResult.count,
+                    coverAssetID: indexedData.videosResult.object(at: 0).localIdentifier,
+                    keptCount: progressStore.keptCount(forKey: kind.storageKey),
+                    trashedCount: progressStore.stagedTrashCount(forKey: kind.storageKey)
+                )
+            )
+        }
+        if indexedData.screenshotsResult.count > 0 {
+            let kind = SmartBucketKind.screenshots
+            smart.append(
+                SmartBucket(
+                    kind: kind,
+                    assetCount: indexedData.screenshotsResult.count,
+                    coverAssetID: indexedData.screenshotsResult.object(at: 0).localIdentifier,
+                    keptCount: progressStore.keptCount(forKey: kind.storageKey),
+                    trashedCount: progressStore.stagedTrashCount(forKey: kind.storageKey)
+                )
+            )
+        }
+        if let largeCover = indexedData.largePhotos.first {
+            let kind = SmartBucketKind.largePhotos
+            smart.append(
+                SmartBucket(
+                    kind: kind,
+                    assetCount: indexedData.largePhotos.count,
+                    coverAssetID: largeCover.localIdentifier,
+                    keptCount: progressStore.keptCount(forKey: kind.storageKey),
+                    trashedCount: progressStore.stagedTrashCount(forKey: kind.storageKey)
+                )
+            )
+        }
+        for album in indexedData.albumEntries {
+            let kind = SmartBucketKind.album(id: album.id, title: album.title)
+            smart.append(
+                SmartBucket(
+                    kind: kind,
+                    assetCount: album.result.count,
+                    coverAssetID: album.result.object(at: 0).localIdentifier,
+                    keptCount: progressStore.keptCount(forKey: kind.storageKey),
+                    trashedCount: progressStore.stagedTrashCount(forKey: kind.storageKey)
+                )
+            )
+        }
+
         monthBuckets = buckets
+        smartBuckets = smart
         totalPhotoCount = indexedData.datedResult.count + indexedData.undatedResult.count
         syncTotalsFromStore()
         isIndexing = false
@@ -276,10 +421,109 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
         return (engine, canonicalIDs, localMap)
     }
 
-    func saveSession(_ engine: SwipeSessionEngine) {
-        progressStore.update(yearMonth: engine.yearMonth, decisions: engine.decisions)
-        updateBucketProgress(for: engine.yearMonth)
+    func saveSession(_ engine: SwipeSessionEngine, bucketKey: String? = nil) {
+        let key = bucketKey ?? engine.yearMonth.storageKey
+        progressStore.update(key: key, decisions: engine.decisions)
+        refreshBucketCountsFromStore()
         syncTotalsFromStore()
+    }
+
+    func loadSmartSession(
+        for bucket: SmartBucket,
+        sortLargestFirst: Bool
+    ) async -> (
+        engine: SwipeSessionEngine,
+        canonicalNewestFirstIDs: [String],
+        largestFirstIDs: [String],
+        assetsByID: [String: PHAsset],
+        fileSizesByID: [String: Int64]
+    ) {
+        var canonicalAssets: [PHAsset] = []
+        let fetchResult: PHFetchResult<PHAsset>?
+        switch bucket.kind {
+        case .videos:
+            fetchResult = videosFetchResult
+        case .screenshots:
+            fetchResult = screenshotsFetchResult
+        case .largePhotos:
+            fetchResult = nil
+            canonicalAssets = largePhotosAssets
+        case .album(let id, _):
+            fetchResult = albumFetchResults[id]
+        }
+
+        if let fetchResult {
+            let cap = min(fetchResult.count, 400)
+            canonicalAssets.reserveCapacity(cap)
+            for idx in 0..<cap {
+                canonicalAssets.append(fetchResult.object(at: idx))
+            }
+        }
+
+        var localMap: [String: PHAsset] = [:]
+        localMap.reserveCapacity(canonicalAssets.count)
+        for asset in canonicalAssets {
+            localMap[asset.localIdentifier] = asset
+            assetsByIDCache[asset.localIdentifier] = asset
+        }
+
+        let canonicalNewestFirstIDs = canonicalAssets.map(\.localIdentifier)
+        let shouldMeasureSizes = bucket.kind == .videos || bucket.kind == .largePhotos
+        let assetIDsToMeasure = Array(canonicalNewestFirstIDs.prefix(250))
+
+        let sizeSummary = await Task.detached(priority: .userInitiated) { () -> (sizes: [String: Int64], entries: [SizedAssetEntry]) in
+            var sizes: [String: Int64] = [:]
+            var entries: [SizedAssetEntry] = []
+            guard shouldMeasureSizes, !assetIDsToMeasure.isEmpty else {
+                return (sizes, entries)
+            }
+            let fetched = PHAsset.fetchAssets(withLocalIdentifiers: assetIDsToMeasure, options: nil)
+            fetched.enumerateObjects { asset, _, _ in
+                let bytes = Self.primaryFileSize(for: asset)
+                sizes[asset.localIdentifier] = bytes
+                entries.append(
+                    SizedAssetEntry(
+                        assetID: asset.localIdentifier,
+                        byteSize: bytes,
+                        pixelArea: asset.pixelWidth * asset.pixelHeight,
+                        creationDate: asset.creationDate
+                    )
+                )
+            }
+            return (sizes, entries)
+        }.value
+
+        let largestFirstIDs: [String]
+        if sizeSummary.entries.isEmpty {
+            largestFirstIDs = canonicalNewestFirstIDs
+        } else {
+            let rankedPrefix = AssetSizeRanking.sortLargestFirst(sizeSummary.entries)
+            let rankedSet = Set(rankedPrefix)
+            largestFirstIDs = rankedPrefix + canonicalNewestFirstIDs.filter { !rankedSet.contains($0) }
+        }
+
+        let key = bucket.kind.storageKey
+        progressStore.reconcile(key: key, validAssetIDs: Set(canonicalNewestFirstIDs))
+        let existingDecisions = progressStore.decisions(forKey: key)
+
+        let orderedIDs = sortLargestFirst ? largestFirstIDs : canonicalNewestFirstIDs
+        let engine = SwipeSessionEngine(
+            yearMonth: .undated,
+            assetIDs: orderedIDs,
+            existingDecisions: existingDecisions
+        )
+
+        refreshBucketCountsFromStore()
+        return (engine, canonicalNewestFirstIDs, largestFirstIDs, localMap, sizeSummary.sizes)
+    }
+
+    func toggleFavorite(for asset: PHAsset) async throws -> Bool {
+        let newValue = !asset.isFavorite
+        try await PHPhotoLibrary.shared().performChanges {
+            let request = PHAssetChangeRequest(for: asset)
+            request.isFavorite = newValue
+        }
+        return newValue
     }
 
     func rescueFromTrash(assetID: String) {
@@ -288,20 +532,30 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
         syncTotalsFromStore()
     }
 
-    func keepAllStagedTrash(for yearMonth: YearMonth? = nil) {
-        if let yearMonth {
+    func keepAllStagedTrash(for yearMonth: YearMonth? = nil, bucketKey: String? = nil) {
+        if let bucketKey {
+            var decisions = progressStore.decisions(forKey: bucketKey)
+            for (id, decision) in decisions where decision == .trash {
+                decisions[id] = .keep
+            }
+            progressStore.update(key: bucketKey, decisions: decisions)
+        } else if let yearMonth {
             var decisions = progressStore.decisions(for: yearMonth)
             for (id, decision) in decisions where decision == .trash {
                 decisions[id] = .keep
             }
             progressStore.update(yearMonth: yearMonth, decisions: decisions)
         } else {
-            for bucket in monthBuckets where bucket.trashedCount > 0 {
-                var decisions = progressStore.decisions(for: bucket.yearMonth)
+            for key in Array(progressStore.state.months.keys) {
+                var decisions = progressStore.decisions(forKey: key)
+                var changed = false
                 for (id, decision) in decisions where decision == .trash {
                     decisions[id] = .keep
+                    changed = true
                 }
-                progressStore.update(yearMonth: bucket.yearMonth, decisions: decisions)
+                if changed {
+                    progressStore.update(key: key, decisions: decisions)
+                }
             }
         }
         refreshBucketCountsFromStore()
@@ -314,14 +568,19 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
             let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
             var totalBytes: Int64 = 0
             fetchResult.enumerateObjects { asset, _, _ in
-                let resources = PHAssetResource.assetResources(for: asset)
-                if let primary = resources.first(where: { $0.type == .photo || $0.type == .fullSizePhoto }) ?? resources.first,
-                   let fileSize = primary.value(forKey: "fileSize") as? Int64 {
-                    totalBytes += fileSize
-                }
+                totalBytes += Self.primaryFileSize(for: asset)
             }
             return totalBytes
         }.value
+    }
+
+    nonisolated private static func primaryFileSize(for asset: PHAsset) -> Int64 {
+        let resources = PHAssetResource.assetResources(for: asset)
+        let preferredTypes: [PHAssetResourceType] = asset.mediaType == .video
+            ? [.video, .fullSizeVideo]
+            : [.photo, .fullSizePhoto]
+        let primary = resources.first(where: { preferredTypes.contains($0.type) }) ?? resources.first
+        return (primary?.value(forKey: "fileSize") as? Int64) ?? 0
     }
 
     /// Moves all confirmed `assetIDs` to iOS Photos → Recently Deleted in a single batched PhotoKit change request.
@@ -362,6 +621,10 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
             }
             if let undated = self.undatedFetchResult, changeInstance.changeDetails(for: undated) != nil {
                 await self.loadLibrary()
+                return
+            }
+            if let videos = self.videosFetchResult, changeInstance.changeDetails(for: videos) != nil {
+                await self.loadLibrary()
             }
         }
     }
@@ -383,6 +646,11 @@ final class PhotoLibraryService: NSObject, PHPhotoLibraryChangeObserver {
             let ym = monthBuckets[index].yearMonth
             monthBuckets[index].keptCount = progressStore.keptCount(for: ym)
             monthBuckets[index].trashedCount = progressStore.stagedTrashCount(for: ym)
+        }
+        for index in smartBuckets.indices {
+            let key = smartBuckets[index].kind.storageKey
+            smartBuckets[index].keptCount = progressStore.keptCount(forKey: key)
+            smartBuckets[index].trashedCount = progressStore.stagedTrashCount(forKey: key)
         }
     }
 

@@ -2,8 +2,64 @@ import Photos
 import SwiftUI
 import UIKit
 
+enum DeckDestination: Identifiable, Hashable {
+    case month(MonthBucket)
+    case smart(SmartBucket)
+
+    var id: String {
+        switch self {
+        case .month(let bucket):
+            return "month-\(bucket.id)"
+        case .smart(let bucket):
+            return "smart-\(bucket.id)"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .month(let bucket):
+            return bucket.yearMonth.displayTitle()
+        case .smart(let bucket):
+            return bucket.title
+        }
+    }
+
+    var storageKey: String {
+        switch self {
+        case .month(let bucket):
+            return bucket.yearMonth.storageKey
+        case .smart(let bucket):
+            return bucket.kind.storageKey
+        }
+    }
+
+    var supportsLargestFirst: Bool {
+        switch self {
+        case .month:
+            return false
+        case .smart(let bucket):
+            return bucket.kind == .videos || bucket.kind == .largePhotos
+        }
+    }
+
+    var supportsSimilarPhotos: Bool {
+        switch self {
+        case .month:
+            return true
+        case .smart(let bucket):
+            return bucket.kind != .videos
+        }
+    }
+}
+
+private enum DeckSortMode: String, Hashable, CaseIterable {
+    case largestFirst
+    case newestFirst
+    case oldestFirst
+}
+
 struct SwipeDeckView: View {
-    let bucket: MonthBucket
+    let destination: DeckDestination
     let photoService: PhotoLibraryService
 
     @Environment(\.dismiss) private var dismiss
@@ -11,54 +67,84 @@ struct SwipeDeckView: View {
 
     @State private var engine: SwipeSessionEngine
     @State private var canonicalNewestFirstIDs: [String] = []
+    @State private var largestFirstIDs: [String] = []
     @State private var assetsByID: [String: PHAsset] = [:]
-    @State private var sortOrder: MonthSortOrder = .newestFirst
+    @State private var fileSizesByID: [String: Int64] = [:]
+    @State private var sortMode: DeckSortMode
+    @State private var isLoadingSession = true
     @State private var showTrashReview = false
     @State private var showSimilarScanner = false
     @State private var showResetConfirmation = false
     @State private var programmaticDecision: SwipeDecision?
     @State private var deckCardSize = CGSize(width: 900, height: 1200)
 
-    init(bucket: MonthBucket, photoService: PhotoLibraryService) {
-        self.bucket = bucket
+    init(destination: DeckDestination, photoService: PhotoLibraryService) {
+        self.destination = destination
         self.photoService = photoService
-        self._engine = State(initialValue: SwipeSessionEngine(yearMonth: bucket.yearMonth, assetIDs: []))
+        let initialYearMonth: YearMonth = {
+            if case .month(let bucket) = destination {
+                return bucket.yearMonth
+            }
+            return .undated
+        }()
+        let defaultSort: DeckSortMode = {
+            if case .smart(let bucket) = destination, bucket.kind.defaultsToLargestFirst {
+                return .largestFirst
+            }
+            return .newestFirst
+        }()
+        self._engine = State(initialValue: SwipeSessionEngine(yearMonth: initialYearMonth, assetIDs: []))
+        self._sortMode = State(initialValue: defaultSort)
     }
 
     private var visibleIDs: [String] {
         engine.visibleDeckIDs(limit: 3)
     }
 
+    private var similarCandidateItems: [(asset: PHAsset, yearMonth: YearMonth)] {
+        let ym = engine.yearMonth
+        return canonicalNewestFirstIDs.compactMap { id in
+            guard let asset = assetsByID[id], asset.mediaType == .image else { return nil }
+            return (asset, ym)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 14) {
             headerProgressBar
 
-            if engine.stats.totalCount >= 2 && engine.currentAssetID != nil {
-                similarPhotosQuickBar
-            }
-
-            if engine.currentAssetID == nil {
-                monthCompletedView
+            if isLoadingSession {
+                Spacer()
+                ProgressView("Loading \(destination.title)...")
+                Spacer()
             } else {
-                deckArea
-                DeckFilmstripView(
-                    assetIDs: engine.allAssetIDs,
-                    currentAssetID: engine.currentAssetID,
-                    decisions: engine.decisions,
-                    assetsByID: assetsByID,
-                    imageLoader: photoService.imageLoader
-                ) { selectedID in
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        engine.focus(assetID: selectedID)
-                    }
-                    updatePreheatWindow()
+                if destination.supportsSimilarPhotos && similarCandidateItems.count >= 2 && engine.currentAssetID != nil {
+                    similarPhotosQuickBar
                 }
-                actionControlsBar
+
+                if engine.currentAssetID == nil {
+                    bucketCompletedView
+                } else {
+                    deckArea
+                    DeckFilmstripView(
+                        assetIDs: engine.allAssetIDs,
+                        currentAssetID: engine.currentAssetID,
+                        decisions: engine.decisions,
+                        assetsByID: assetsByID,
+                        imageLoader: photoService.imageLoader
+                    ) { selectedID in
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            engine.focus(assetID: selectedID)
+                        }
+                        updatePreheatWindow()
+                    }
+                    actionControlsBar
+                }
             }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
-        .navigationTitle(bucket.yearMonth.displayTitle())
+        .navigationTitle(destination.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -76,17 +162,22 @@ struct SwipeDeckView: View {
                 }
 
                 Menu {
-                    Button {
-                        showSimilarScanner = true
-                    } label: {
-                        Label("Find Similar Photos", systemImage: "sparkles.rectangle.stack")
+                    if destination.supportsSimilarPhotos && similarCandidateItems.count >= 2 {
+                        Button {
+                            showSimilarScanner = true
+                        } label: {
+                            Label("Find Similar Photos", systemImage: "sparkles.rectangle.stack")
+                        }
+
+                        Divider()
                     }
 
-                    Divider()
-
-                    Picker("Sort Order", selection: $sortOrder) {
-                        Text("Newest First").tag(MonthSortOrder.newestFirst)
-                        Text("Oldest First").tag(MonthSortOrder.oldestFirst)
+                    Picker("Sort Order", selection: $sortMode) {
+                        if destination.supportsLargestFirst {
+                            Text("Largest First").tag(DeckSortMode.largestFirst)
+                        }
+                        Text("Newest First").tag(DeckSortMode.newestFirst)
+                        Text("Oldest First").tag(DeckSortMode.oldestFirst)
                     }
 
                     Divider()
@@ -94,43 +185,43 @@ struct SwipeDeckView: View {
                     Button(role: .destructive) {
                         showResetConfirmation = true
                     } label: {
-                        Label("Reset Month Progress", systemImage: "arrow.counterclockwise")
+                        Label("Reset Progress", systemImage: "arrow.counterclockwise")
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
             }
         }
-        .onAppear {
-            loadSession()
+        .task {
+            await loadSession()
         }
         .onDisappear {
             photoService.imageLoader.stopAllCaching()
         }
-        .onChange(of: sortOrder) { _, newOrder in
-            engine.reorder(sortOrder: newOrder, canonicalNewestFirstIDs: canonicalNewestFirstIDs)
+        .onChange(of: sortMode) { _, newOrder in
+            applySortMode(newOrder)
             updatePreheatWindow()
         }
         .sheet(isPresented: $showTrashReview) {
             TrashReviewView(
-                title: "\(bucket.yearMonth.displayTitle()) Trash",
+                title: "\(destination.title) Trash",
                 stagedIDs: engine.stagedTrashIDs,
                 photoService: photoService,
                 onRescue: { assetID in
                     engine.rescueFromTrash(assetID: assetID)
-                    photoService.saveSession(engine)
+                    photoService.saveSession(engine, bucketKey: destination.storageKey)
                     updatePreheatWindow()
                 },
                 onKeepAll: {
                     for id in engine.stagedTrashIDs {
                         engine.rescueFromTrash(assetID: id)
                     }
-                    photoService.saveSession(engine)
+                    photoService.saveSession(engine, bucketKey: destination.storageKey)
                     updatePreheatWindow()
                 },
                 onDeleted: { deletedIDs in
                     engine.applyConfirmedDeletions(deletedIDs)
-                    photoService.saveSession(engine)
+                    photoService.saveSession(engine, bucketKey: destination.storageKey)
                     updatePreheatWindow()
                 }
             )
@@ -138,28 +229,30 @@ struct SwipeDeckView: View {
         .sheet(isPresented: $showSimilarScanner) {
             NavigationStack {
                 SimilarPhotosView(
-                    title: "\(bucket.yearMonth.displayTitle()) Similar",
-                    items: photoService.assets(for: bucket).map { ($0, bucket.yearMonth) },
+                    title: "\(destination.title) Similar",
+                    items: similarCandidateItems,
                     photoService: photoService,
                     onDecisionsApplied: {
-                        loadSession()
+                        Task {
+                            await loadSession()
+                        }
                     }
                 )
             }
         }
         .confirmationDialog(
-            "Reset \(bucket.yearMonth.displayTitle())?",
+            "Reset \(destination.title)?",
             isPresented: $showResetConfirmation,
             titleVisibility: .visible
         ) {
             Button("Reset All Decisions", role: .destructive) {
                 engine.resetAllDecisions()
-                photoService.saveSession(engine)
+                photoService.saveSession(engine, bucketKey: destination.storageKey)
                 updatePreheatWindow()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This clears your Keep and Trash choices for this month without deleting any photos.")
+            Text("This clears your Keep and Trash choices here without deleting any items.")
         }
     }
 
@@ -232,9 +325,13 @@ struct SwipeDeckView: View {
                             asset: asset,
                             isTopCard: isTop,
                             currentDecision: engine.decisions[assetID],
+                            fileSizeBytes: fileSizesByID[assetID],
                             targetSize: pixelTargetSize(for: geo.size),
                             imageLoader: photoService.imageLoader,
                             programmaticSwipe: isTop ? $programmaticDecision : .constant(nil),
+                            onToggleFavorite: { targetAsset in
+                                try? await photoService.toggleFavorite(for: targetAsset)
+                            },
                             onSwipeLeft: {
                                 commitSwipe(.trash)
                             },
@@ -270,7 +367,7 @@ struct SwipeDeckView: View {
                     .background(Color(.secondarySystemBackground), in: Circle())
                     .overlay(Circle().strokeBorder(Color.red.opacity(0.35), lineWidth: 1.5))
             }
-            .accessibilityLabel("Trash photo")
+            .accessibilityLabel("Trash item")
 
             Button {
                 guard engine.canUndo else { return }
@@ -279,7 +376,7 @@ struct SwipeDeckView: View {
                 withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                     _ = engine.undo()
                 }
-                photoService.saveSession(engine)
+                photoService.saveSession(engine, bucketKey: destination.storageKey)
                 updatePreheatWindow()
             } label: {
                 Image(systemName: "arrow.uturn.backward")
@@ -302,12 +399,12 @@ struct SwipeDeckView: View {
                     .background(Color(.secondarySystemBackground), in: Circle())
                     .overlay(Circle().strokeBorder(Color.green.opacity(0.35), lineWidth: 1.5))
             }
-            .accessibilityLabel("Keep photo")
+            .accessibilityLabel("Keep item")
         }
         .padding(.vertical, 6)
     }
 
-    private var monthCompletedView: some View {
+    private var bucketCompletedView: some View {
         VStack(spacing: 22) {
             Spacer()
 
@@ -316,9 +413,9 @@ struct SwipeDeckView: View {
                 .foregroundStyle(.green)
 
             VStack(spacing: 8) {
-                Text("\(bucket.yearMonth.displayTitle()) Complete")
+                Text("\(destination.title) Complete")
                     .font(.title2.bold())
-                Text("Kept \(engine.stats.keptCount) photos · Staged \(engine.stats.trashedCount) for deletion")
+                Text("Kept \(engine.stats.keptCount) · Staged \(engine.stats.trashedCount) for deletion")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -327,7 +424,7 @@ struct SwipeDeckView: View {
                 Button {
                     showTrashReview = true
                 } label: {
-                    Label("Review & Delete \(engine.stagedTrashIDs.count) Photos", systemImage: "trash.fill")
+                    Label("Review & Delete \(engine.stagedTrashIDs.count) Items", systemImage: "trash.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 15)
@@ -341,7 +438,7 @@ struct SwipeDeckView: View {
                 if engine.canUndo {
                     Button {
                         _ = engine.undo()
-                        photoService.saveSession(engine)
+                        photoService.saveSession(engine, bucketKey: destination.storageKey)
                         updatePreheatWindow()
                     } label: {
                         Label("Undo Last", systemImage: "arrow.uturn.backward")
@@ -349,7 +446,7 @@ struct SwipeDeckView: View {
                     .buttonStyle(.bordered)
                 }
 
-                Button("Back to Months") {
+                Button("Back") {
                     dismiss()
                 }
                 .buttonStyle(.bordered)
@@ -359,12 +456,44 @@ struct SwipeDeckView: View {
         }
     }
 
-    private func loadSession() {
-        let loaded = photoService.loadSession(for: bucket, sortOrder: sortOrder)
-        engine = loaded.engine
-        canonicalNewestFirstIDs = loaded.canonicalNewestFirstIDs
-        assetsByID = loaded.assetsByID
+    private func loadSession() async {
+        isLoadingSession = true
+        switch destination {
+        case .month(let bucket):
+            let order: MonthSortOrder = sortMode == .oldestFirst ? .oldestFirst : .newestFirst
+            let loaded = photoService.loadSession(for: bucket, sortOrder: order)
+            engine = loaded.engine
+            canonicalNewestFirstIDs = loaded.canonicalNewestFirstIDs
+            largestFirstIDs = loaded.canonicalNewestFirstIDs
+            assetsByID = loaded.assetsByID
+            fileSizesByID = [:]
+        case .smart(let smartBucket):
+            let loaded = await photoService.loadSmartSession(
+                for: smartBucket,
+                sortLargestFirst: sortMode == .largestFirst
+            )
+            engine = loaded.engine
+            canonicalNewestFirstIDs = loaded.canonicalNewestFirstIDs
+            largestFirstIDs = loaded.largestFirstIDs
+            assetsByID = loaded.assetsByID
+            fileSizesByID = loaded.fileSizesByID
+            if sortMode != .largestFirst {
+                applySortMode(sortMode)
+            }
+        }
+        isLoadingSession = false
         updatePreheatWindow()
+    }
+
+    private func applySortMode(_ mode: DeckSortMode) {
+        switch mode {
+        case .largestFirst:
+            engine.reorder(assetIDs: largestFirstIDs.isEmpty ? canonicalNewestFirstIDs : largestFirstIDs)
+        case .newestFirst:
+            engine.reorder(assetIDs: canonicalNewestFirstIDs)
+        case .oldestFirst:
+            engine.reorder(assetIDs: canonicalNewestFirstIDs.reversed())
+        }
     }
 
     private func commitSwipe(_ decision: SwipeDecision) {
@@ -375,7 +504,7 @@ struct SwipeDeckView: View {
         case .keep:
             _ = engine.swipeRightKeep()
         }
-        photoService.saveSession(engine)
+        photoService.saveSession(engine, bucketKey: destination.storageKey)
         updatePreheatWindow()
     }
 

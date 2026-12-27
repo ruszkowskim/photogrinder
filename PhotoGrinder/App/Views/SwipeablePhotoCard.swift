@@ -6,16 +6,44 @@ struct SwipeablePhotoCard: View {
     let asset: PHAsset
     let isTopCard: Bool
     let currentDecision: SwipeDecision?
+    let fileSizeBytes: Int64?
     let targetSize: CGSize
     let imageLoader: PhotoImageLoader
     @Binding var programmaticSwipe: SwipeDecision?
+    let onToggleFavorite: ((PHAsset) async -> Bool?)?
     let onSwipeLeft: () -> Void
     let onSwipeRight: () -> Void
+
+    init(
+        asset: PHAsset,
+        isTopCard: Bool,
+        currentDecision: SwipeDecision? = nil,
+        fileSizeBytes: Int64? = nil,
+        targetSize: CGSize,
+        imageLoader: PhotoImageLoader,
+        programmaticSwipe: Binding<SwipeDecision?>,
+        onToggleFavorite: ((PHAsset) async -> Bool?)? = nil,
+        onSwipeLeft: @escaping () -> Void,
+        onSwipeRight: @escaping () -> Void
+    ) {
+        self.asset = asset
+        self.isTopCard = isTopCard
+        self.currentDecision = currentDecision
+        self.fileSizeBytes = fileSizeBytes
+        self.targetSize = targetSize
+        self.imageLoader = imageLoader
+        self._programmaticSwipe = programmaticSwipe
+        self.onToggleFavorite = onToggleFavorite
+        self.onSwipeLeft = onSwipeLeft
+        self.onSwipeRight = onSwipeRight
+        self._isFavorite = State(initialValue: asset.isFavorite)
+    }
 
     @State private var image: UIImage?
     @State private var isDegraded = true
     @State private var downloadProgress: Double?
     @State private var requestID: PHImageRequestID = PHInvalidImageRequestID
+    @State private var isFavorite: Bool
 
     @State private var dragOffset: CGSize = .zero
     @State private var hasTriggeredThresholdHaptic = false
@@ -29,6 +57,10 @@ struct SwipeablePhotoCard: View {
     @State private var cardBounds = CGSize(width: 340, height: 480)
 
     private let swipeThreshold: CGFloat = 110
+
+    private var isVideo: Bool {
+        asset.mediaType == .video
+    }
 
     private var dragProgress: CGFloat {
         min(1.0, abs(dragOffset.width) / swipeThreshold)
@@ -52,26 +84,30 @@ struct SwipeablePhotoCard: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(Color(.secondarySystemBackground))
 
-            GeometryReader { geo in
-                Color.clear
-                    .onAppear {
-                        cardBounds = geo.size
-                    }
-                    .onChange(of: geo.size) { _, newSize in
-                        cardBounds = newSize
-                    }
+            if isVideo {
+                LoopingVideoView(asset: asset, isActive: isTopCard)
+            } else {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear {
+                            cardBounds = geo.size
+                        }
+                        .onChange(of: geo.size) { _, newSize in
+                            cardBounds = newSize
+                        }
 
-                if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
-                        .scaleEffect(zoomScale)
-                        .offset(zoomOffset)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                } else {
-                    ProgressView()
-                        .controlSize(.large)
-                        .frame(width: geo.size.width, height: geo.size.height)
+                    if let image {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .scaleEffect(zoomScale)
+                            .offset(zoomOffset)
+                            .frame(width: geo.size.width, height: geo.size.height)
+                    } else {
+                        ProgressView()
+                            .controlSize(.large)
+                            .frame(width: geo.size.width, height: geo.size.height)
+                    }
                 }
             }
 
@@ -81,6 +117,7 @@ struct SwipeablePhotoCard: View {
             }
 
             topHUD
+            favoriteBottomHUD
             stampOverlay
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -94,7 +131,7 @@ struct SwipeablePhotoCard: View {
         .gesture(dragGesture)
         .simultaneousGesture(magnifyGesture)
         .onTapGesture(count: 2) {
-            guard isTopCard else { return }
+            guard isTopCard, !isVideo else { return }
             withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                 if isZoomed {
                     resetZoomState()
@@ -113,14 +150,26 @@ struct SwipeablePhotoCard: View {
                 showMetadataOverlay.toggle()
             }
         }
-        .onAppear(perform: loadImage)
+        .onAppear {
+            isFavorite = asset.isFavorite
+            if !isVideo {
+                loadImage()
+            }
+        }
         .onChange(of: asset.localIdentifier) { _, _ in
             dragOffset = .zero
             resetZoomState()
             isPinching = false
             showMetadataOverlay = false
             hasTriggeredThresholdHaptic = false
-            loadImage()
+            isFavorite = asset.isFavorite
+            if !isVideo {
+                loadImage()
+            } else {
+                imageLoader.cancelRequest(requestID)
+                requestID = PHInvalidImageRequestID
+                image = nil
+            }
         }
         .onChange(of: programmaticSwipe) { _, decision in
             guard isTopCard, let decision else { return }
@@ -136,7 +185,7 @@ struct SwipeablePhotoCard: View {
     private var topHUD: some View {
         VStack {
             HStack {
-                if isZoomed {
+                if isZoomed && !isVideo {
                     Button {
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
                             resetZoomState()
@@ -154,11 +203,25 @@ struct SwipeablePhotoCard: View {
                         .background(.ultraThinMaterial, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                } else if let badgeText = sizeOrDurationBadge {
+                    HStack(spacing: 5) {
+                        if isVideo {
+                            Image(systemName: "video.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                        }
+                        Text(badgeText)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
                 }
 
                 Spacer()
 
-                if let progress = downloadProgress, isDegraded, progress < 1.0 {
+                if let progress = downloadProgress, isDegraded, progress < 1.0, !isVideo {
                     HStack(spacing: 6) {
                         ProgressView(value: progress)
                             .frame(width: 44)
@@ -186,6 +249,44 @@ struct SwipeablePhotoCard: View {
             Spacer()
         }
         .padding(14)
+    }
+
+    @ViewBuilder
+    private var favoriteBottomHUD: some View {
+        if isTopCard, onToggleFavorite != nil {
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    Button {
+                        Task {
+                            await handleFavoriteTap()
+                        }
+                    } label: {
+                        Image(systemName: isFavorite ? "heart.fill" : "heart")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(isFavorite ? .pink : .white)
+                            .padding(11)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isFavorite ? "Unfavorite" : "Favorite")
+                }
+            }
+            .padding(14)
+        }
+    }
+
+    private var sizeOrDurationBadge: String? {
+        var parts: [String] = []
+        if isVideo {
+            let total = max(0, Int(asset.duration.rounded()))
+            parts.append(String(format: "%d:%02d", total / 60, total % 60))
+        }
+        if let fileSizeBytes, fileSizeBytes > 0 {
+            parts.append(ByteSizeFormatter.format(fileSizeBytes))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -234,7 +335,7 @@ struct SwipeablePhotoCard: View {
             .onChanged { value in
                 guard isTopCard, !isPinching else { return }
 
-                if zoomScale > 1.02 {
+                if zoomScale > 1.02 && !isVideo {
                     let proposed = CGSize(
                         width: lastZoomOffset.width + value.translation.width,
                         height: lastZoomOffset.height + value.translation.height
@@ -255,7 +356,7 @@ struct SwipeablePhotoCard: View {
             .onEnded { value in
                 guard isTopCard, !isPinching else { return }
 
-                if zoomScale > 1.02 {
+                if zoomScale > 1.02 && !isVideo {
                     lastZoomOffset = zoomOffset
                     return
                 }
@@ -279,7 +380,7 @@ struct SwipeablePhotoCard: View {
     private var magnifyGesture: some Gesture {
         MagnifyGesture()
             .onChanged { value in
-                guard isTopCard else { return }
+                guard isTopCard, !isVideo else { return }
                 isPinching = true
                 if dragOffset != .zero {
                     dragOffset = .zero
@@ -289,6 +390,7 @@ struct SwipeablePhotoCard: View {
                 zoomOffset = clampedPanOffset(zoomOffset, scale: updatedScale)
             }
             .onEnded { _ in
+                guard !isVideo else { return }
                 isPinching = false
                 if zoomScale < 1.08 {
                     withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
@@ -315,6 +417,18 @@ struct SwipeablePhotoCard: View {
         lastZoomScale = 1.0
         zoomOffset = .zero
         lastZoomOffset = .zero
+    }
+
+    private func handleFavoriteTap() async {
+        guard let onToggleFavorite else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let previous = isFavorite
+        isFavorite.toggle()
+        if let result = await onToggleFavorite(asset) {
+            isFavorite = result
+        } else {
+            isFavorite = previous
+        }
     }
 
     private func animateSwipeOff(decision: SwipeDecision) {

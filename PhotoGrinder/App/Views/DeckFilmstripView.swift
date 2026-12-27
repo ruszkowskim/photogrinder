@@ -91,6 +91,21 @@ private struct FilmstripThumbnailCell: View {
                     Color.black.opacity(0.45)
                 }
 
+                if asset?.mediaType == .video {
+                    VStack {
+                        Spacer()
+                        HStack {
+                            Image(systemName: "video.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white)
+                                .padding(3)
+                                .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 4))
+                                .padding(3)
+                            Spacer()
+                        }
+                    }
+                }
+
                 if let decision {
                     Image(systemName: decision == .keep ? "checkmark.circle.fill" : "trash.circle.fill")
                         .font(.caption2)

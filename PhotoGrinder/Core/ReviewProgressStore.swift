@@ -80,7 +80,11 @@ public final class ReviewProgressStore {
     }
 
     public func decisions(for yearMonth: YearMonth) -> [String: SwipeDecision] {
-        guard let record = state.months[yearMonth.storageKey] else { return [:] }
+        decisions(forKey: yearMonth.storageKey)
+    }
+
+    public func decisions(forKey key: String) -> [String: SwipeDecision] {
+        guard let record = state.months[key] else { return [:] }
         var result: [String: SwipeDecision] = [:]
         result.reserveCapacity(record.keptIDs.count + record.trashedIDs.count)
         for id in record.keptIDs {
@@ -93,6 +97,10 @@ public final class ReviewProgressStore {
     }
 
     public func update(yearMonth: YearMonth, decisions: [String: SwipeDecision]) {
+        update(key: yearMonth.storageKey, decisions: decisions)
+    }
+
+    public func update(key: String, decisions: [String: SwipeDecision]) {
         var kept: Set<String> = []
         var trashed: Set<String> = []
         for (id, decision) in decisions {
@@ -105,15 +113,18 @@ public final class ReviewProgressStore {
         }
         let record = MonthProgressRecord(keptIDs: kept, trashedIDs: trashed)
         if record.isEmpty {
-            state.months.removeValue(forKey: yearMonth.storageKey)
+            state.months.removeValue(forKey: key)
         } else {
-            state.months[yearMonth.storageKey] = record
+            state.months[key] = record
         }
         save()
     }
 
     public func reconcile(yearMonth: YearMonth, validAssetIDs: Set<String>) {
-        let key = yearMonth.storageKey
+        reconcile(key: yearMonth.storageKey, validAssetIDs: validAssetIDs)
+    }
+
+    public func reconcile(key: String, validAssetIDs: Set<String>) {
         guard var record = state.months[key] else { return }
         let newKept = record.keptIDs.intersection(validAssetIDs)
         let newTrashed = record.trashedIDs.intersection(validAssetIDs)
@@ -131,42 +142,56 @@ public final class ReviewProgressStore {
 
     public func allStagedTrashIDs() -> [String] {
         let sortedKeys = state.months.keys.sorted(by: >)
+        var seen: Set<String> = []
         var result: [String] = []
         for key in sortedKeys {
             guard let record = state.months[key], !record.trashedIDs.isEmpty else { continue }
-            result.append(contentsOf: record.trashedIDs.sorted())
+            for id in record.trashedIDs.sorted() where seen.insert(id).inserted {
+                result.append(id)
+            }
         }
         return result
     }
 
     public var totalStagedTrashCount: Int {
-        state.months.values.reduce(0) { $0 + $1.trashedIDs.count }
+        var uniqueIDs: Set<String> = []
+        for record in state.months.values {
+            uniqueIDs.formUnion(record.trashedIDs)
+        }
+        return uniqueIDs.count
     }
 
     public func stagedTrashCount(for yearMonth: YearMonth) -> Int {
-        state.months[yearMonth.storageKey]?.trashedIDs.count ?? 0
+        stagedTrashCount(forKey: yearMonth.storageKey)
+    }
+
+    public func stagedTrashCount(forKey key: String) -> Int {
+        state.months[key]?.trashedIDs.count ?? 0
     }
 
     public func keptCount(for yearMonth: YearMonth) -> Int {
-        state.months[yearMonth.storageKey]?.keptIDs.count ?? 0
+        keptCount(forKey: yearMonth.storageKey)
+    }
+
+    public func keptCount(forKey key: String) -> Int {
+        state.months[key]?.keptIDs.count ?? 0
     }
 
     public func recordConfirmedDeletion(assetIDs: Set<String>, bytesFreed: Int64) {
         guard !assetIDs.isEmpty else { return }
-        var removedCount = 0
+        var removedUnique: Set<String> = []
         for key in Array(state.months.keys) {
             guard var record = state.months[key] else { continue }
-            let beforeTrashed = record.trashedIDs.count
+            removedUnique.formUnion(record.trashedIDs.intersection(assetIDs))
             record.trashedIDs.subtract(assetIDs)
             record.keptIDs.subtract(assetIDs)
-            removedCount += max(0, beforeTrashed - record.trashedIDs.count)
             if record.isEmpty {
                 state.months.removeValue(forKey: key)
             } else {
                 state.months[key] = record
             }
         }
-        state.totalDeletedPhotos += max(removedCount, assetIDs.count)
+        state.totalDeletedPhotos += max(removedUnique.count, assetIDs.count)
         state.totalBytesFreed += max(0, bytesFreed)
         save()
     }
@@ -187,7 +212,11 @@ public final class ReviewProgressStore {
     }
 
     public func reset(yearMonth: YearMonth) {
-        guard state.months.removeValue(forKey: yearMonth.storageKey) != nil else { return }
+        reset(key: yearMonth.storageKey)
+    }
+
+    public func reset(key: String) {
+        guard state.months.removeValue(forKey: key) != nil else { return }
         save()
     }
 }

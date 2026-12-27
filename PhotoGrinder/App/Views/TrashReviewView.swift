@@ -2,6 +2,11 @@ import Photos
 import SwiftUI
 import UIKit
 
+private struct TrashPreviewItem: Identifiable {
+    let id: String
+    let asset: PHAsset
+}
+
 struct TrashReviewView: View {
     let title: String
     @State var stagedIDs: [String]
@@ -15,6 +20,7 @@ struct TrashReviewView: View {
     @State private var estimatedBytes: Int64 = 0
     @State private var isEstimating = true
     @State private var isDeleting = false
+    @State private var previewItem: TrashPreviewItem?
     @State private var errorMessage: String?
 
     private let columns = [
@@ -34,12 +40,19 @@ struct TrashReviewView: View {
                     ScrollView {
                         LazyVGrid(columns: columns, spacing: 4) {
                             ForEach(stagedIDs, id: \.self) { assetID in
+                                let cellAsset = photoService.asset(forID: assetID)
                                 TrashThumbnailCell(
-                                    asset: photoService.asset(forID: assetID),
-                                    imageLoader: photoService.imageLoader
-                                ) {
-                                    rescue(assetID: assetID)
-                                }
+                                    asset: cellAsset,
+                                    imageLoader: photoService.imageLoader,
+                                    onTapRescue: {
+                                        rescue(assetID: assetID)
+                                    },
+                                    onExpand: {
+                                        if let cellAsset {
+                                            previewItem = TrashPreviewItem(id: assetID, asset: cellAsset)
+                                        }
+                                    }
+                                )
                             }
                         }
                         .padding(4)
@@ -78,6 +91,15 @@ struct TrashReviewView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(errorMessage ?? "")
+            }
+            .sheet(item: $previewItem) { item in
+                FullScreenPhotoPreviewSheet(
+                    asset: item.asset,
+                    isMarkedForTrash: true,
+                    photoService: photoService
+                ) {
+                    rescue(assetID: item.id)
+                }
             }
         }
     }
@@ -183,36 +205,71 @@ private struct TrashThumbnailCell: View {
     let asset: PHAsset?
     let imageLoader: PhotoImageLoader
     let onTapRescue: () -> Void
+    let onExpand: () -> Void
 
     @State private var thumbnail: UIImage?
     @State private var requestID: PHImageRequestID = PHInvalidImageRequestID
 
     var body: some View {
-        Button(action: onTapRescue) {
-            ZStack(alignment: .topTrailing) {
-                Color(.tertiarySystemBackground)
-                    .aspectRatio(1, contentMode: .fit)
-                    .overlay {
-                        if let thumbnail {
-                            Image(uiImage: thumbnail)
-                                .resizable()
-                                .scaledToFill()
+        ZStack(alignment: .bottomTrailing) {
+            Button(action: onTapRescue) {
+                ZStack(alignment: .topTrailing) {
+                    Color(.tertiarySystemBackground)
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            if let thumbnail {
+                                Image(uiImage: thumbnail)
+                                    .resizable()
+                                    .scaledToFill()
+                            }
+                        }
+                        .clipped()
+
+                    if let asset, asset.mediaType == .video {
+                        VStack {
+                            Spacer()
+                            HStack {
+                                Label(Self.formatDuration(asset.duration), systemImage: "video.fill")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 3)
+                                    .background(Color.black.opacity(0.65), in: Capsule())
+                                    .padding(6)
+                                Spacer()
+                            }
                         }
                     }
-                    .clipped()
 
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(.white, .red)
-                    .padding(6)
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.white, .red)
+                        .padding(6)
+                }
             }
+            .buttonStyle(.plain)
+
+            Button(action: onExpand) {
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(6)
+                    .background(Color.black.opacity(0.65), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .padding(6)
+            .accessibilityLabel("Inspect full size")
         }
-        .buttonStyle(.plain)
         .onAppear(perform: loadThumbnail)
         .onDisappear {
             imageLoader.cancelRequest(requestID)
             requestID = PHInvalidImageRequestID
         }
+    }
+
+    private static func formatDuration(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     private func loadThumbnail() {
