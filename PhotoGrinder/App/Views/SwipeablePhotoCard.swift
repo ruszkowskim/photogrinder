@@ -5,6 +5,7 @@ import UIKit
 struct SwipeablePhotoCard: View {
     let asset: PHAsset
     let isTopCard: Bool
+    let currentDecision: SwipeDecision?
     let targetSize: CGSize
     let imageLoader: PhotoImageLoader
     @Binding var programmaticSwipe: SwipeDecision?
@@ -19,13 +20,22 @@ struct SwipeablePhotoCard: View {
     @State private var dragOffset: CGSize = .zero
     @State private var hasTriggeredThresholdHaptic = false
     @State private var showMetadataOverlay = false
+
     @State private var zoomScale: CGFloat = 1.0
     @State private var lastZoomScale: CGFloat = 1.0
+    @State private var zoomOffset: CGSize = .zero
+    @State private var lastZoomOffset: CGSize = .zero
+    @State private var isPinching = false
+    @State private var cardBounds = CGSize(width: 340, height: 480)
 
     private let swipeThreshold: CGFloat = 110
 
     private var dragProgress: CGFloat {
         min(1.0, abs(dragOffset.width) / swipeThreshold)
+    }
+
+    private var isZoomed: Bool {
+        zoomScale > 1.05
     }
 
     private var borderGlowColor: Color {
@@ -42,41 +52,35 @@ struct SwipeablePhotoCard: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(Color(.secondarySystemBackground))
 
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .scaleEffect(zoomScale)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ProgressView()
-                    .controlSize(.large)
-            }
-
-            if let progress = downloadProgress, isDegraded, progress < 1.0 {
-                VStack {
-                    HStack {
-                        Spacer()
-                        HStack(spacing: 6) {
-                            ProgressView(value: progress)
-                                .frame(width: 44)
-                            Image(systemName: "icloud.and.arrow.down")
-                                .font(.caption2)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(.ultraThinMaterial, in: Capsule())
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear {
+                        cardBounds = geo.size
                     }
-                    Spacer()
+                    .onChange(of: geo.size) { _, newSize in
+                        cardBounds = newSize
+                    }
+
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .scaleEffect(zoomScale)
+                        .offset(zoomOffset)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                } else {
+                    ProgressView()
+                        .controlSize(.large)
+                        .frame(width: geo.size.width, height: geo.size.height)
                 }
-                .padding(14)
             }
 
-            if showMetadataOverlay {
+            if showMetadataOverlay && !isZoomed {
                 PhotoDetailOverlay(metadata: PhotoAssetMetadata(asset: asset))
                     .transition(.opacity)
             }
 
+            topHUD
             stampOverlay
         }
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -88,9 +92,23 @@ struct SwipeablePhotoCard: View {
         .offset(x: dragOffset.width, y: dragOffset.height * 0.25)
         .rotationEffect(.degrees(Double(dragOffset.width) / 22.0))
         .gesture(dragGesture)
-        .simultaneousGesture(magnificationGesture)
-        .onTapGesture {
+        .simultaneousGesture(magnifyGesture)
+        .onTapGesture(count: 2) {
             guard isTopCard else { return }
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                if isZoomed {
+                    resetZoomState()
+                } else {
+                    zoomScale = 2.5
+                    lastZoomScale = 2.5
+                    zoomOffset = .zero
+                    lastZoomOffset = .zero
+                    showMetadataOverlay = false
+                }
+            }
+        }
+        .onTapGesture(count: 1) {
+            guard isTopCard, !isZoomed else { return }
             withAnimation(.easeInOut(duration: 0.18)) {
                 showMetadataOverlay.toggle()
             }
@@ -98,20 +116,76 @@ struct SwipeablePhotoCard: View {
         .onAppear(perform: loadImage)
         .onChange(of: asset.localIdentifier) { _, _ in
             dragOffset = .zero
-            zoomScale = 1.0
-            lastZoomScale = 1.0
+            resetZoomState()
+            isPinching = false
             showMetadataOverlay = false
             hasTriggeredThresholdHaptic = false
             loadImage()
         }
         .onChange(of: programmaticSwipe) { _, decision in
             guard isTopCard, let decision else { return }
+            resetZoomState()
             animateSwipeOff(decision: decision)
         }
         .onDisappear {
             imageLoader.cancelRequest(requestID)
             requestID = PHInvalidImageRequestID
         }
+    }
+
+    private var topHUD: some View {
+        VStack {
+            HStack {
+                if isZoomed {
+                    Button {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                            resetZoomState()
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.down.right.and.arrow.up.left")
+                                .font(.caption2)
+                            Text("\(String(format: "%.1f", zoomScale))× Reset")
+                                .font(.caption2.weight(.semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer()
+
+                if let progress = downloadProgress, isDegraded, progress < 1.0 {
+                    HStack(spacing: 6) {
+                        ProgressView(value: progress)
+                            .frame(width: 44)
+                        Image(systemName: "icloud.and.arrow.down")
+                            .font(.caption2)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
+                } else if let currentDecision, dragOffset == .zero {
+                    Label(
+                        currentDecision == .keep ? "Kept" : "In Trash",
+                        systemImage: currentDecision == .keep ? "checkmark.circle.fill" : "trash.circle.fill"
+                    )
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        (currentDecision == .keep ? Color.green : Color.red).opacity(0.85),
+                        in: Capsule()
+                    )
+                }
+            }
+            Spacer()
+        }
+        .padding(14)
     }
 
     @ViewBuilder
@@ -158,7 +232,17 @@ struct SwipeablePhotoCard: View {
     private var dragGesture: some Gesture {
         DragGesture(minimumDistance: 8)
             .onChanged { value in
-                guard isTopCard, zoomScale <= 1.02 else { return }
+                guard isTopCard, !isPinching else { return }
+
+                if zoomScale > 1.02 {
+                    let proposed = CGSize(
+                        width: lastZoomOffset.width + value.translation.width,
+                        height: lastZoomOffset.height + value.translation.height
+                    )
+                    zoomOffset = clampedPanOffset(proposed, scale: zoomScale)
+                    return
+                }
+
                 dragOffset = value.translation
                 let crossed = abs(value.translation.width) >= swipeThreshold
                 if crossed && !hasTriggeredThresholdHaptic {
@@ -169,7 +253,13 @@ struct SwipeablePhotoCard: View {
                 }
             }
             .onEnded { value in
-                guard isTopCard, zoomScale <= 1.02 else { return }
+                guard isTopCard, !isPinching else { return }
+
+                if zoomScale > 1.02 {
+                    lastZoomOffset = zoomOffset
+                    return
+                }
+
                 let width = value.translation.width
                 let predicted = value.predictedEndTranslation.width
 
@@ -186,22 +276,45 @@ struct SwipeablePhotoCard: View {
             }
     }
 
-    private var magnificationGesture: some Gesture {
-        MagnificationGesture()
+    private var magnifyGesture: some Gesture {
+        MagnifyGesture()
             .onChanged { value in
                 guard isTopCard else { return }
-                zoomScale = min(4.0, max(1.0, lastZoomScale * value))
+                isPinching = true
+                if dragOffset != .zero {
+                    dragOffset = .zero
+                }
+                let updatedScale = min(5.0, max(1.0, lastZoomScale * value.magnification))
+                zoomScale = updatedScale
+                zoomOffset = clampedPanOffset(zoomOffset, scale: updatedScale)
             }
             .onEnded { _ in
+                isPinching = false
                 if zoomScale < 1.08 {
                     withAnimation(.spring(response: 0.25, dampingFraction: 0.85)) {
-                        zoomScale = 1.0
+                        resetZoomState()
                     }
-                    lastZoomScale = 1.0
                 } else {
                     lastZoomScale = zoomScale
+                    lastZoomOffset = zoomOffset
                 }
             }
+    }
+
+    private func clampedPanOffset(_ proposed: CGSize, scale: CGFloat) -> CGSize {
+        let maxX = max(0, (cardBounds.width * (scale - 1)) / 2)
+        let maxY = max(0, (cardBounds.height * (scale - 1)) / 2)
+        return CGSize(
+            width: min(maxX, max(-maxX, proposed.width)),
+            height: min(maxY, max(-maxY, proposed.height))
+        )
+    }
+
+    private func resetZoomState() {
+        zoomScale = 1.0
+        lastZoomScale = 1.0
+        zoomOffset = .zero
+        lastZoomOffset = .zero
     }
 
     private func animateSwipeOff(decision: SwipeDecision) {

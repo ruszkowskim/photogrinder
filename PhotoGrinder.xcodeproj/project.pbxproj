@@ -31,6 +31,7 @@
 		AA0000010000000000000016 /* SimilarPhotoClusterer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000017 /* SimilarPhotoClusterer.swift */; };
 		AA0000010000000000000017 /* SimilarPhotoScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000018 /* SimilarPhotoScanner.swift */; };
 		AA0000010000000000000018 /* SimilarPhotosView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000019 /* SimilarPhotosView.swift */; };
+		AA0000010000000000000019 /* DeckFilmstripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000001000000000000001A /* DeckFilmstripView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -60,6 +61,7 @@
 		BB0000010000000000000017 /* SimilarPhotoClusterer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimilarPhotoClusterer.swift; sourceTree = "<group>"; };
 		BB0000010000000000000018 /* SimilarPhotoScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimilarPhotoScanner.swift; sourceTree = "<group>"; };
 		BB0000010000000000000019 /* SimilarPhotosView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimilarPhotosView.swift; sourceTree = "<group>"; };
+		BB000001000000000000001A /* DeckFilmstripView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeckFilmstripView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -149,6 +151,7 @@
 				BB0000010000000000000013 /* PhotoDetailOverlay.swift */,
 				BB0000010000000000000014 /* TrashReviewView.swift */,
 				BB0000010000000000000019 /* SimilarPhotosView.swift */,
+				BB000001000000000000001A /* DeckFilmstripView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -253,6 +256,7 @@
 				AA0000010000000000000016 /* SimilarPhotoClusterer.swift in Sources */,
 				AA0000010000000000000017 /* SimilarPhotoScanner.swift in Sources */,
 				AA0000010000000000000018 /* SimilarPhotosView.swift in Sources */,
+				AA0000010000000000000019 /* DeckFilmstripView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

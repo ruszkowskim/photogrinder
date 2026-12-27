@@ -112,4 +112,58 @@ struct SwipeSessionEngineTests {
         #expect(!engine.canUndo)
         #expect(engine.stats.reviewedCount == 0)
     }
+
+    @Test func focusJumpsToUpcomingPhotoAndAdvancesFromThere() {
+        var engine = SwipeSessionEngine(
+            yearMonth: dec2022,
+            assetIDs: ["p1", "p2", "p3", "p4", "p5"]
+        )
+
+        engine.focus(assetID: "p3")
+        #expect(engine.currentAssetID == "p3")
+
+        engine.swipeRightKeep()
+        #expect(engine.currentAssetID == "p4")
+
+        engine.swipeLeftTrash()
+        #expect(engine.currentAssetID == "p5")
+
+        engine.swipeRightKeep()
+        // Wraps back to remaining undecided p1 after finishing end of list
+        #expect(engine.currentAssetID == "p1")
+    }
+
+    @Test func focusRevisitsDecidedPhotoAndUndoRestoresPreviousDecision() {
+        var engine = SwipeSessionEngine(
+            yearMonth: dec2022,
+            assetIDs: ["p1", "p2", "p3"]
+        )
+
+        engine.swipeLeftTrash() // p1 -> .trash
+        #expect(engine.currentAssetID == "p2")
+
+        engine.focus(assetID: "p1")
+        #expect(engine.currentAssetID == "p1")
+
+        engine.swipeRightKeep() // overrides p1 -> .keep
+        #expect(engine.decisions["p1"] == .keep)
+        #expect(engine.currentAssetID == "p2")
+
+        let undone = engine.undo()
+        #expect(undone?.assetID == "p1")
+        #expect(engine.decisions["p1"] == .trash)
+        #expect(engine.currentAssetID == "p1")
+    }
+
+    @Test func visibleDeckPeeksNextRemainingCardsAfterFocusedPhoto() {
+        var engine = SwipeSessionEngine(
+            yearMonth: dec2022,
+            assetIDs: ["p1", "p2", "p3", "p4", "p5"],
+            existingDecisions: ["p4": .keep]
+        )
+
+        engine.focus(assetID: "p3")
+        // p4 is already decided, so deck peeks p3, p5, then wraps to undecided p1
+        #expect(engine.visibleDeckIDs(limit: 3) == ["p3", "p5", "p1"])
+    }
 }

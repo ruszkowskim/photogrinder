@@ -32,6 +32,7 @@ public struct SwipeSessionEngine: Equatable, Sendable {
     public private(set) var allAssetIDs: [String]
     public private(set) var decisions: [String: SwipeDecision]
     public private(set) var undoStack: [SwipeAction]
+    public private(set) var focusedAssetID: String?
 
     public init(
         yearMonth: YearMonth,
@@ -43,6 +44,7 @@ public struct SwipeSessionEngine: Equatable, Sendable {
         let validIDs = Set(assetIDs)
         self.decisions = existingDecisions.filter { validIDs.contains($0.key) }
         self.undoStack = []
+        self.focusedAssetID = nil
     }
 
     public var remainingAssetIDs: [String] {
@@ -50,12 +52,38 @@ public struct SwipeSessionEngine: Equatable, Sendable {
     }
 
     public var currentAssetID: String? {
-        remainingAssetIDs.first
+        if let focused = focusedAssetID, allAssetIDs.contains(focused) {
+            return focused
+        }
+        return remainingAssetIDs.first
     }
 
     public func visibleDeckIDs(limit: Int = 3) -> [String] {
-        guard limit > 0 else { return [] }
-        return Array(remainingAssetIDs.prefix(limit))
+        guard limit > 0, let current = currentAssetID else { return [] }
+        var result: [String] = [current]
+        guard limit > 1, let currentIdx = allAssetIDs.firstIndex(of: current) else {
+            return result
+        }
+
+        // Prefer unreviewed photos after the focused index, then wrap to earlier unreviewed photos.
+        for idx in (currentIdx + 1)..<allAssetIDs.count where result.count < limit {
+            let id = allAssetIDs[idx]
+            if decisions[id] == nil && id != current {
+                result.append(id)
+            }
+        }
+        for idx in 0..<currentIdx where result.count < limit {
+            let id = allAssetIDs[idx]
+            if decisions[id] == nil && id != current {
+                result.append(id)
+            }
+        }
+        return result
+    }
+
+    public mutating func focus(assetID: String) {
+        guard allAssetIDs.contains(assetID) else { return }
+        focusedAssetID = assetID
     }
 
     public var stagedTrashIDs: [String] {
@@ -100,6 +128,7 @@ public struct SwipeSessionEngine: Equatable, Sendable {
     @discardableResult
     public mutating func decide(_ decision: SwipeDecision) -> SwipeAction? {
         guard let assetID = currentAssetID else { return nil }
+        let currentIndex = allAssetIDs.firstIndex(of: assetID)
         let previous = decisions[assetID]
         decisions[assetID] = decision
         let action = SwipeAction(
@@ -109,6 +138,12 @@ public struct SwipeSessionEngine: Equatable, Sendable {
             previousDecision: previous
         )
         undoStack.append(action)
+
+        if let currentIndex {
+            focusedAssetID = allAssetIDs[(currentIndex + 1)...].first { decisions[$0] == nil }
+        } else {
+            focusedAssetID = nil
+        }
         return action
     }
 
@@ -130,6 +165,7 @@ public struct SwipeSessionEngine: Equatable, Sendable {
         } else {
             decisions.removeValue(forKey: last.assetID)
         }
+        focusedAssetID = allAssetIDs.contains(last.assetID) ? last.assetID : nil
         return last
     }
 
@@ -155,11 +191,15 @@ public struct SwipeSessionEngine: Equatable, Sendable {
             decisions.removeValue(forKey: id)
         }
         undoStack.removeAll { deletedIDs.contains($0.assetID) }
+        if let focused = focusedAssetID, deletedIDs.contains(focused) {
+            focusedAssetID = nil
+        }
     }
 
     public mutating func resetAllDecisions() {
         decisions.removeAll()
         undoStack.removeAll()
+        focusedAssetID = nil
     }
 
     public mutating func reorder(sortOrder: MonthSortOrder, canonicalNewestFirstIDs: [String]) {
@@ -169,5 +209,6 @@ public struct SwipeSessionEngine: Equatable, Sendable {
         case .oldestFirst:
             allAssetIDs = canonicalNewestFirstIDs.reversed()
         }
+        focusedAssetID = nil
     }
 }

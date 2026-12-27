@@ -41,6 +41,18 @@ struct SwipeDeckView: View {
                 monthCompletedView
             } else {
                 deckArea
+                DeckFilmstripView(
+                    assetIDs: engine.allAssetIDs,
+                    currentAssetID: engine.currentAssetID,
+                    decisions: engine.decisions,
+                    assetsByID: assetsByID,
+                    imageLoader: photoService.imageLoader
+                ) { selectedID in
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        engine.focus(assetID: selectedID)
+                    }
+                    updatePreheatWindow()
+                }
                 actionControlsBar
             }
         }
@@ -219,6 +231,7 @@ struct SwipeDeckView: View {
                         SwipeablePhotoCard(
                             asset: asset,
                             isTopCard: isTop,
+                            currentDecision: engine.decisions[assetID],
                             targetSize: pixelTargetSize(for: geo.size),
                             imageLoader: photoService.imageLoader,
                             programmaticSwipe: isTop ? $programmaticDecision : .constant(nil),
@@ -367,10 +380,10 @@ struct SwipeDeckView: View {
     }
 
     private func updatePreheatWindow() {
-        let remainingAssets = engine.remainingAssetIDs.prefix(8).compactMap { assetsByID[$0] }
+        let upcomingAssets = engine.visibleDeckIDs(limit: 8).compactMap { assetsByID[$0] }
         let recentAssets = engine.undoStack.suffix(2).compactMap { assetsByID[$0.assetID] }
         photoService.imageLoader.updatePreheat(
-            remainingAssets: remainingAssets,
+            remainingAssets: upcomingAssets,
             recentlyDecidedAssets: recentAssets,
             targetSize: deckCardSize
         )
